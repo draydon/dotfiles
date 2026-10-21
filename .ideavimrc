@@ -5,13 +5,27 @@
 " IdeaVim-EasyMotion, and Which-Key plugins.
 "
 " Installation:
-"   1. Copy this file to ~/.ideavimrc (your home directory)
+"   1. Copy this file to ~/.ideavimrc (or ~/.config/ideavim/ideavimrc)
 "   2. Restart Rider or run :source ~/.ideavimrc
 "   3. Ensure these plugins are installed in Rider:
 "      - IdeaVim
+"      - AceJump            (required by IdeaVim-EasyMotion)
 "      - IdeaVim-EasyMotion
 "      - Which-Key
+"
+" Tips:
+"   - Verify an action ID exists:  :actionlist <part of name>
+"   - Discover IDs by doing things: enable "Track Action IDs" from the IdeaVim
+"     status-bar icon, then use a menu/shortcut and the ID is shown.
+"   - Mappings use the <Action>(Id) form instead of ":action Id<CR>". It works
+"     in every mode without leaving it, keeps visual selections intact, and
+"     doesn't echo a command line.
 " =============================================================================
+
+" ---------------------------------------------------------------------------
+" Leader Key (set first, before any <leader> mapping)
+" ---------------------------------------------------------------------------
+let mapleader = " "
 
 " ---------------------------------------------------------------------------
 " Core Settings
@@ -19,16 +33,19 @@
 set scrolloff=8                " Keep 8 lines visible above/below cursor
 set sidescrolloff=8            " Keep 8 columns visible left/right of cursor
 set number                     " Show line numbers
-set relativenumber             " Relative line numbers (like LazyVim default)
+set relativenumber             " Relative line numbers (LazyVim default)
 set ignorecase                 " Case-insensitive search...
 set smartcase                  " ...unless you use uppercase
 set incsearch                  " Incremental search
 set hlsearch                   " Highlight search results
 set clipboard=unnamedplus      " Use system clipboard (like LazyVim)
+set clipboard+=ideaput         " Paste via the IDE (auto-imports, reformat on paste)
 set showmode                   " Show current mode
+set showcmd                    " Show pending keys in the status bar
 set visualbell                 " No beeping
 set ideajoin                   " Smart join lines (Rider-aware)
 set idearefactormode=keep      " Stay in current mode during refactors
+set history=1000               " Longer : command history
 
 " ---------------------------------------------------------------------------
 " IdeaVim Plugins (emulated vim plugins built into IdeaVim)
@@ -38,13 +55,15 @@ set which-key                  " Which-Key popup menu on leader press
 set surround                   " vim-surround (cs, ds, ys)
 set commentary                 " gcc / gc to comment (like mini.comment)
 set highlightedyank            " Brief highlight on yank
-set nerdtree                   " NERDTree for file explorer commands
+set NERDTree                   " Vim keys inside the Project tool window
 set matchit                    " Extended % matching
 set argtextobj                 " Argument text object (via, dia, etc.)
 set textobj-entire             " Entire buffer text object (ae, ie)
+set textobj-indent             " Indent-level text object (ii, ai)
 set exchange                   " Exchange operator (cx)
-set ReplaceWithRegister        " Replace with register (gr)
 set multiple-cursors           " Multiple cursor support
+" ReplaceWithRegister removed: its `gr` operator collides with LazyVim's
+" `gr` (references), mapped below. Visual `p` already pastes without yanking.
 
 " Which-Key settings
 set notimeout                  " Don't timeout on leader key sequences
@@ -52,13 +71,11 @@ let g:WhichKey_ShowVimActions = "true"
 let g:WhichKey_DefaultDelay = 300
 
 " ---------------------------------------------------------------------------
-" Leader Key
-" ---------------------------------------------------------------------------
-let mapleader = " "            " Space as leader (same as LazyVim)
-
-" ---------------------------------------------------------------------------
 " General Keymaps (matching LazyVim defaults)
 " ---------------------------------------------------------------------------
+" NOTE: visual-mode maps use xmap/xnoremap, not vmap/vnoremap. vmap also
+" covers Select mode, which Rider uses for live-template placeholders, so a
+" vmap'd `p`, `<`, `>` or <Space> would fire while you type into a template.
 
 " Better escape
 inoremap jj <Esc>
@@ -67,24 +84,26 @@ inoremap jk <Esc>
 " Clear search highlights (LazyVim: <Esc> in normal mode)
 nnoremap <Esc> :nohlsearch<CR>
 
-" Better up/down on wrapped lines
+" Better up/down on wrapped lines.
+" Caveat: with relativenumber, counts like 5j count screen lines on wrapped
+" text. Delete these two lines if that bites you.
 nnoremap j gj
 nnoremap k gk
 
-" Move lines up/down (LazyVim: Alt+j/k)
-nnoremap <A-j> :action MoveLineDown<CR>
-nnoremap <A-k> :action MoveLineUp<CR>
-inoremap <A-j> <Esc>:action MoveLineDown<CR>gi
-inoremap <A-k> <Esc>:action MoveLineUp<CR>gi
-vnoremap <A-j> :action MoveLineDown<CR>
-vnoremap <A-k> :action MoveLineUp<CR>
+" Move lines up/down (LazyVim: Alt+j/k) - stays in the current mode
+nmap <A-j> <Action>(MoveLineDown)
+nmap <A-k> <Action>(MoveLineUp)
+imap <A-j> <Action>(MoveLineDown)
+imap <A-k> <Action>(MoveLineUp)
+xmap <A-j> <Action>(MoveLineDown)
+xmap <A-k> <Action>(MoveLineUp)
 
 " Better indenting (stay in visual mode)
-vnoremap < <gv
-vnoremap > >gv
+xnoremap < <gv
+xnoremap > >gv
 
-" Paste without overwriting register in visual mode
-vnoremap p "_dP
+" Paste over a selection without overwriting the register
+xnoremap p "_dP
 
 " ---------------------------------------------------------------------------
 " Window / Split Navigation (LazyVim: Ctrl+h/j/k/l)
@@ -95,79 +114,86 @@ nnoremap <C-k> <C-w>k
 nnoremap <C-l> <C-w>l
 
 " Window resize (LazyVim: Ctrl+arrow keys)
-nnoremap <C-Up>    :action StretchSplitToTop<CR>
-nnoremap <C-Down>  :action StretchSplitToBottom<CR>
-nnoremap <C-Left>  :action StretchSplitToLeft<CR>
-nnoremap <C-Right> :action StretchSplitToRight<CR>
+nmap <C-Up>    <Action>(StretchSplitToTop)
+nmap <C-Down>  <Action>(StretchSplitToBottom)
+nmap <C-Left>  <Action>(StretchSplitToLeft)
+nmap <C-Right> <Action>(StretchSplitToRight)
 
 " ---------------------------------------------------------------------------
 " Leader Keymaps - Which-Key Organized
 " ---------------------------------------------------------------------------
-" Which-Key group descriptions (these show in the popup menu)
 let g:WhichKeyDesc_leader       = "<leader> Leader"
+
+" Top-level shortcuts (LazyVim: <leader><space>, <leader>/, <leader>,)
+let g:WhichKeyDesc_filefinder   = "<leader><Space> Find File"
+let g:WhichKeyDesc_grep         = "<leader>/ Grep (Find in Files)"
+let g:WhichKeyDesc_switchbuf    = "<leader>, Switch Buffer"
+nmap <leader><Space> <Action>(GotoFile)
+nmap <leader>/ <Action>(FindInPath)
+nmap <leader>, <Action>(RecentFiles)
 
 " --- Buffers / Tabs (LazyVim uses buffers, Rider uses tabs) ---
 let g:WhichKeyDesc_buffer       = "<leader>b +Buffer"
 let g:WhichKeyDesc_buffer_del   = "<leader>bd Close Buffer"
 let g:WhichKeyDesc_buffer_delo  = "<leader>bo Close Other Buffers"
-let g:WhichKeyDesc_buffer_prev  = "<leader>bb Previous Buffer"
-let g:WhichKeyDesc_buffer_next  = "<leader>bn Next Buffer"
-let g:WhichKeyDesc_buffer_pin   = "<leader>bp Pin Buffer"
+let g:WhichKeyDesc_buffer_delp  = "<leader>bP Close Unpinned Buffers"
+let g:WhichKeyDesc_buffer_prev  = "<leader>bb Navigate Back"
+let g:WhichKeyDesc_buffer_pin   = "<leader>bp Toggle Pin"
 
-nmap <leader>bd :action CloseContent<CR>
-nmap <leader>bo :action CloseAllEditorsButActive<CR>
-nmap <leader>bb :action Back<CR>
-nmap <leader>bn :action Forward<CR>
-nmap <leader>bp :action PinActiveTabToggle<CR>
+nmap <leader>bd <Action>(CloseContent)
+nmap <leader>bo <Action>(CloseAllEditorsButActive)
+nmap <leader>bP <Action>(CloseAllUnpinnedEditors)
+nmap <leader>bb <Action>(Back)
+nmap <leader>bp <Action>(PinActiveTabToggle)
 
 " Buffer cycling (LazyVim: H and L, or [b ]b)
-nmap H :action PreviousTab<CR>
-nmap L :action NextTab<CR>
-nmap [b :action PreviousTab<CR>
-nmap ]b :action NextTab<CR>
+nmap H <Action>(PreviousTab)
+nmap L <Action>(NextTab)
+nmap [b <Action>(PreviousTab)
+nmap ]b <Action>(NextTab)
 
 " --- Code / LSP Actions ---
 let g:WhichKeyDesc_code         = "<leader>c +Code"
 let g:WhichKeyDesc_code_action  = "<leader>ca Code Action"
 let g:WhichKeyDesc_code_rename  = "<leader>cr Rename"
 let g:WhichKeyDesc_code_format  = "<leader>cf Format"
-let g:WhichKeyDesc_code_lens    = "<leader>cl Code Lens / Inlay Hints"
-let g:WhichKeyDesc_code_source  = "<leader>cs Source Action"
+let g:WhichKeyDesc_code_symbols = "<leader>cs Symbols (File Structure)"
 let g:WhichKeyDesc_code_diag    = "<leader>cd Line Diagnostics"
-let g:WhichKeyDesc_code_fix     = "<leader>cx Quick Fix"
 let g:WhichKeyDesc_code_gen     = "<leader>cg Generate"
 
-nmap <leader>ca :action ShowIntentionActions<CR>
-nmap <leader>cr :action RenameElement<CR>
-nmap <leader>cf :action ReformatCode<CR>
-nmap <leader>cl :action ToggleInlayHintsGloballyAction<CR>
-nmap <leader>cs :action Generate<CR>
-nmap <leader>cd :action ShowErrorDescription<CR>
-nmap <leader>cx :action ShowIntentionActions<CR>
-nmap <leader>cg :action Generate<CR>
+nmap <leader>ca <Action>(ShowIntentionActions)
+xmap <leader>ca <Action>(ShowIntentionActions)
+nmap <leader>cr <Action>(RenameElement)
+nmap <leader>cf <Action>(ReformatCode)
+xmap <leader>cf <Action>(ReformatCode)
+nmap <leader>cs <Action>(FileStructurePopup)
+nmap <leader>cd <Action>(ShowErrorDescription)
+nmap <leader>cg <Action>(Generate)
 
 " --- Diagnostics / Errors ---
 let g:WhichKeyDesc_diag         = "<leader>x +Diagnostics"
 let g:WhichKeyDesc_diag_list    = "<leader>xx Problems Window"
-let g:WhichKeyDesc_diag_buf     = "<leader>xb Buffer Diagnostics"
+let g:WhichKeyDesc_diag_buf     = "<leader>xb Inspect Code"
 let g:WhichKeyDesc_diag_todo    = "<leader>xt TODO"
 
-nmap <leader>xx :action ActivateProblemsViewToolWindow<CR>
-nmap <leader>xb :action InspectCode<CR>
-nmap <leader>xt :action ActivateTODOToolWindow<CR>
+nmap <leader>xx <Action>(ActivateProblemsViewToolWindow)
+nmap <leader>xb <Action>(InspectCode)
+nmap <leader>xt <Action>(ActivateTODOToolWindow)
 
-" Navigate diagnostics (LazyVim: ]d [d)
-nmap ]d :action GotoNextError<CR>
-nmap [d :action GotoPreviousError<CR>
-nmap ]e :action GotoNextError<CR>
-nmap [e :action GotoPreviousError<CR>
-nmap ]w :action GotoNextError<CR>
-nmap [w :action GotoPreviousError<CR>
+" Navigate diagnostics (LazyVim: ]d [d). The IDE doesn't split errors and
+" warnings into separate actions, so ]e/]w are aliases.
+nmap ]d <Action>(GotoNextError)
+nmap [d <Action>(GotoPreviousError)
+nmap ]e <Action>(GotoNextError)
+nmap [e <Action>(GotoPreviousError)
+nmap ]w <Action>(GotoNextError)
+nmap [w <Action>(GotoPreviousError)
 
 " --- Debug ---
 let g:WhichKeyDesc_debug        = "<leader>d +Debug"
 let g:WhichKeyDesc_debug_bp     = "<leader>db Toggle Breakpoint"
 let g:WhichKeyDesc_debug_cont   = "<leader>dc Continue"
+let g:WhichKeyDesc_debug_cursor = "<leader>dC Run to Cursor"
 let g:WhichKeyDesc_debug_over   = "<leader>do Step Over"
 let g:WhichKeyDesc_debug_into   = "<leader>di Step Into"
 let g:WhichKeyDesc_debug_out    = "<leader>dO Step Out"
@@ -175,18 +201,22 @@ let g:WhichKeyDesc_debug_run    = "<leader>dr Debug Run"
 let g:WhichKeyDesc_debug_stop   = "<leader>ds Stop Debug"
 let g:WhichKeyDesc_debug_eval   = "<leader>de Evaluate Expression"
 
-nmap <leader>db :action ToggleLineBreakpoint<CR>
-nmap <leader>dc :action Resume<CR>
-nmap <leader>do :action StepOver<CR>
-nmap <leader>di :action StepInto<CR>
-nmap <leader>dO :action StepOut<CR>
-nmap <leader>dr :action Debug<CR>
-nmap <leader>ds :action Stop<CR>
-nmap <leader>de :action EvaluateExpression<CR>
+nmap <leader>db <Action>(ToggleLineBreakpoint)
+nmap <leader>dc <Action>(Resume)
+nmap <leader>dC <Action>(RunToCursor)
+nmap <leader>do <Action>(StepOver)
+nmap <leader>di <Action>(StepInto)
+nmap <leader>dO <Action>(StepOut)
+nmap <leader>dr <Action>(Debug)
+nmap <leader>ds <Action>(Stop)
+nmap <leader>de <Action>(EvaluateExpression)
+xmap <leader>de <Action>(EvaluateExpression)
 
 " --- Explorer / File Tree ---
 let g:WhichKeyDesc_explorer     = "<leader>e Explorer Toggle"
-nmap <leader>e :action ActivateProjectToolWindow<CR>
+let g:WhichKeyDesc_explorer_rev = "<leader>E Reveal File in Explorer"
+nmap <leader>e <Action>(ActivateProjectToolWindow)
+nmap <leader>E <Action>(SelectInProjectView)
 
 " --- Find / Search (Telescope-like) ---
 let g:WhichKeyDesc_find         = "<leader>f +Find"
@@ -194,84 +224,75 @@ let g:WhichKeyDesc_find_file    = "<leader>ff Find File"
 let g:WhichKeyDesc_find_recent  = "<leader>fr Recent Files"
 let g:WhichKeyDesc_find_grep    = "<leader>fg Live Grep"
 let g:WhichKeyDesc_find_buffer  = "<leader>fb Buffers"
-let g:WhichKeyDesc_find_word    = "<leader>fw Grep Word"
 let g:WhichKeyDesc_find_cmd     = "<leader>fc Commands"
-let g:WhichKeyDesc_find_keym    = "<leader>fk Keymaps"
 let g:WhichKeyDesc_find_help    = "<leader>fh Help"
-let g:WhichKeyDesc_find_string  = "<leader>fs Grep String"
+let g:WhichKeyDesc_find_new     = "<leader>fn New File"
+let g:WhichKeyDesc_find_term    = "<leader>ft Terminal"
 
-nmap <leader>ff :action GotoFile<CR>
-nmap <leader>fr :action RecentFiles<CR>
-nmap <leader>fg :action FindInPath<CR>
-nmap <leader>fb :action RecentFiles<CR>
-nmap <leader>fw :action FindWordAtCaret<CR>
-nmap <leader>fc :action GotoAction<CR>
-nmap <leader>fk :action GotoAction<CR>
-nmap <leader>fh :action HelpTopics<CR>
-nmap <leader>fs :action FindInPath<CR>
-
-" Top-level search shortcut (LazyVim: <leader>/)
-let g:WhichKeyDesc_grep         = "<leader>/ Grep (Find in Files)"
-nmap <leader>/ :action FindInPath<CR>
-
-" Top-level file finder shortcut (LazyVim: <leader><space>)
-let g:WhichKeyDesc_filefinder   = "<leader><Space> Find File"
-nmap <leader><Space> :action GotoFile<CR>
+nmap <leader>ff <Action>(GotoFile)
+nmap <leader>fr <Action>(RecentFiles)
+nmap <leader>fg <Action>(FindInPath)
+nmap <leader>fb <Action>(Switcher)
+nmap <leader>fc <Action>(GotoAction)
+nmap <leader>fh <Action>(HelpTopics)
+nmap <leader>fn <Action>(NewElementSamePlace)
+nmap <leader>ft <Action>(ActivateTerminalToolWindow)
 
 " --- Git ---
 let g:WhichKeyDesc_git          = "<leader>g +Git"
+let g:WhichKeyDesc_git_commit   = "<leader>gg Commit Window"
 let g:WhichKeyDesc_git_status   = "<leader>gs Git Status"
 let g:WhichKeyDesc_git_blame    = "<leader>gb Git Blame"
 let g:WhichKeyDesc_git_log      = "<leader>gl Git Log"
+let g:WhichKeyDesc_git_file     = "<leader>gf File History"
 let g:WhichKeyDesc_git_diff     = "<leader>gd Diff"
 let g:WhichKeyDesc_git_hunk_n   = "<leader>gn Next Hunk"
 let g:WhichKeyDesc_git_hunk_p   = "<leader>gp Prev Hunk"
 let g:WhichKeyDesc_git_revert   = "<leader>gr Revert Hunk"
 
-nmap <leader>gs :action ActivateVersionControlToolWindow<CR>
-nmap <leader>gb :action Annotate<CR>
-nmap <leader>gl :action Vcs.ShowTabbedFileHistory<CR>
-nmap <leader>gd :action Compare.SameVersion<CR>
-nmap <leader>gn :action VcsShowNextChangeMarker<CR>
-nmap <leader>gp :action VcsShowPrevChangeMarker<CR>
-nmap <leader>gr :action Vcs.RollbackChangedLines<CR>
+nmap <leader>gg <Action>(ActivateCommitToolWindow)
+nmap <leader>gs <Action>(ActivateVersionControlToolWindow)
+nmap <leader>gb <Action>(Annotate)
+nmap <leader>gl <Action>(Vcs.Show.Log)
+nmap <leader>gf <Action>(Vcs.ShowTabbedFileHistory)
+nmap <leader>gd <Action>(Compare.SameVersion)
+nmap <leader>gn <Action>(VcsShowNextChangeMarker)
+nmap <leader>gp <Action>(VcsShowPrevChangeMarker)
+nmap <leader>gr <Action>(Vcs.RollbackChangedLines)
 
 " Git hunk navigation (LazyVim: ]h [h)
-nmap ]h :action VcsShowNextChangeMarker<CR>
-nmap [h :action VcsShowPrevChangeMarker<CR>
+nmap ]h <Action>(VcsShowNextChangeMarker)
+nmap [h <Action>(VcsShowPrevChangeMarker)
 
 " --- Go-to / LSP Navigation ---
+" `gi` is left alone so Vim's "insert at last insert position" still works;
+" LazyVim uses gI for implementation.
 let g:WhichKeyDesc_goto         = "g +Goto"
-nmap gd :action GotoDeclaration<CR>
-nmap gD :action GotoTypeDeclaration<CR>
-nmap gi :action GotoImplementation<CR>
-nmap gr :action ShowUsages<CR>
-nmap gR :action FindUsages<CR>
-nmap gy :action GotoTypeDeclaration<CR>
-nmap gI :action GotoImplementation<CR>
-nmap gS :action GotoSuperMethod<CR>
+nmap gd <Action>(GotoDeclaration)
+nmap gD <Action>(GotoTypeDeclaration)
+nmap gy <Action>(GotoTypeDeclaration)
+nmap gI <Action>(GotoImplementation)
+nmap gr <Action>(ShowUsages)
+nmap gR <Action>(FindUsages)
+nmap gS <Action>(GotoSuperMethod)
 
-" Hover info (LazyVim: K)
-nmap K :action QuickJavaDoc<CR>
+" Hover info (LazyVim: K) and signature help (LazyVim: gK)
+nmap K <Action>(QuickJavaDoc)
+nmap gK <Action>(ParameterInfo)
+imap <C-k> <Action>(ParameterInfo)
 
-" Signature help (LazyVim: gK)
-nmap gK :action ParameterInfo<CR>
-
-" --- LSP ---
-let g:WhichKeyDesc_lsp          = "<leader>l +LSP"
-let g:WhichKeyDesc_lsp_info     = "<leader>li LSP Info"
-let g:WhichKeyDesc_lsp_restart  = "<leader>lr Restart LSP"
-
-nmap <leader>li :action ShowProjectStructureSettings<CR>
-nmap <leader>lr :action InvalidateCaches<CR>
+" --- IDE maintenance ---
+let g:WhichKeyDesc_lsp          = "<leader>l +IDE"
+let g:WhichKeyDesc_lsp_restart  = "<leader>lr Invalidate Caches / Restart"
+nmap <leader>lr <Action>(InvalidateCaches)
 
 " --- Quit ---
 let g:WhichKeyDesc_quit         = "<leader>q +Quit"
 let g:WhichKeyDesc_quit_quit    = "<leader>qq Quit All"
-let g:WhichKeyDesc_quit_close   = "<leader>qw Close Window"
+let g:WhichKeyDesc_quit_close   = "<leader>qw Close Project"
 
-nmap <leader>qq :action Exit<CR>
-nmap <leader>qw :action CloseProject<CR>
+nmap <leader>qq <Action>(Exit)
+nmap <leader>qw <Action>(CloseProject)
 
 " --- Refactor ---
 let g:WhichKeyDesc_refactor     = "<leader>r +Refactor"
@@ -283,123 +304,122 @@ let g:WhichKeyDesc_refactor_fld = "<leader>rf Extract Field"
 let g:WhichKeyDesc_refactor_inl = "<leader>ri Inline"
 let g:WhichKeyDesc_refactor_sig = "<leader>rs Change Signature"
 
-nmap <leader>rn :action RenameElement<CR>
-nmap <leader>rm :action Refactorings.QuickListPopupAction<CR>
-nmap <leader>re :action ExtractMethod<CR>
-nmap <leader>rv :action IntroduceVariable<CR>
-nmap <leader>rf :action IntroduceField<CR>
-nmap <leader>ri :action Inline<CR>
-nmap <leader>rs :action ChangeSignature<CR>
-vmap <leader>re :action ExtractMethod<CR>
-vmap <leader>rv :action IntroduceVariable<CR>
+nmap <leader>rn <Action>(RenameElement)
+nmap <leader>rm <Action>(Refactorings.QuickListPopupAction)
+xmap <leader>rm <Action>(Refactorings.QuickListPopupAction)
+nmap <leader>re <Action>(ExtractMethod)
+xmap <leader>re <Action>(ExtractMethod)
+nmap <leader>rv <Action>(IntroduceVariable)
+xmap <leader>rv <Action>(IntroduceVariable)
+nmap <leader>rf <Action>(IntroduceField)
+xmap <leader>rf <Action>(IntroduceField)
+nmap <leader>ri <Action>(Inline)
+nmap <leader>rs <Action>(ChangeSignature)
 
 " --- Search / Symbol ---
 let g:WhichKeyDesc_search       = "<leader>s +Search"
-let g:WhichKeyDesc_search_sym   = "<leader>ss Goto Symbol"
-let g:WhichKeyDesc_search_Sym   = "<leader>sS Goto Symbol (all)"
+let g:WhichKeyDesc_search_sym   = "<leader>ss Symbols (file)"
+let g:WhichKeyDesc_search_Sym   = "<leader>sS Symbols (solution)"
 let g:WhichKeyDesc_search_grep  = "<leader>sg Grep"
 let g:WhichKeyDesc_search_repl  = "<leader>sr Search & Replace"
-let g:WhichKeyDesc_search_file  = "<leader>sf Find File"
-let g:WhichKeyDesc_search_word  = "<leader>sw Word Under Cursor"
+let g:WhichKeyDesc_search_word  = "<leader>sw Grep Word / Selection"
 let g:WhichKeyDesc_search_class = "<leader>sc Goto Class"
 let g:WhichKeyDesc_search_act   = "<leader>sa Actions"
 let g:WhichKeyDesc_search_mark  = "<leader>sm Bookmarks"
 
-nmap <leader>ss :action GotoSymbol<CR>
-nmap <leader>sS :action GotoSymbol<CR>
-nmap <leader>sg :action FindInPath<CR>
-nmap <leader>sr :action ReplaceInPath<CR>
-nmap <leader>sf :action GotoFile<CR>
-nmap <leader>sw :action FindWordAtCaret<CR>
-nmap <leader>sc :action GotoClass<CR>
-nmap <leader>sa :action GotoAction<CR>
-nmap <leader>sm :action ShowBookmarks<CR>
+nmap <leader>ss <Action>(FileStructurePopup)
+nmap <leader>sS <Action>(GotoSymbol)
+nmap <leader>sg <Action>(FindInPath)
+nmap <leader>sr <Action>(ReplaceInPath)
+" Select the word first so Find in Files is pre-filled with it
+nmap <leader>sw viw<Action>(FindInPath)
+xmap <leader>sw <Action>(FindInPath)
+nmap <leader>sc <Action>(GotoClass)
+nmap <leader>sa <Action>(GotoAction)
+nmap <leader>sm <Action>(ShowBookmarks)
 
-" --- Tests ---
+" --- Tests (Rider's .NET test runner) ---
+" RunClass/RunAllTests are IntelliJ run-config actions and don't drive Rider's
+" unit test sessions. Check IDs on your version with :actionlist RiderUnitTest
 let g:WhichKeyDesc_test         = "<leader>t +Test"
-let g:WhichKeyDesc_test_run     = "<leader>tt Run Test"
-let g:WhichKeyDesc_test_file    = "<leader>tf Run File Tests"
-let g:WhichKeyDesc_test_last    = "<leader>tl Run Last Test"
-let g:WhichKeyDesc_test_suite   = "<leader>ts Run Test Suite"
-let g:WhichKeyDesc_test_debug   = "<leader>td Debug Test"
+let g:WhichKeyDesc_test_run     = "<leader>tt Run Nearest / Context"
+let g:WhichKeyDesc_test_last    = "<leader>tl Run Last"
+let g:WhichKeyDesc_test_suite   = "<leader>ts Run All in Solution"
+let g:WhichKeyDesc_test_debug   = "<leader>td Debug Nearest / Context"
 
-nmap <leader>tt :action RunClass<CR>
-nmap <leader>tf :action RunClass<CR>
-nmap <leader>tl :action Rerun<CR>
-nmap <leader>ts :action RunAllTests<CR>
-nmap <leader>td :action DebugClass<CR>
+nmap <leader>tt <Action>(RiderUnitTestRunContextAction)
+nmap <leader>tl <Action>(RiderUnitTestRepeatPreviousRunAction)
+nmap <leader>ts <Action>(RiderUnitTestRunSolutionAction)
+nmap <leader>td <Action>(RiderUnitTestDebugContextAction)
 
 " --- UI ---
 let g:WhichKeyDesc_ui           = "<leader>u +UI"
 let g:WhichKeyDesc_ui_zen       = "<leader>uz Zen Mode"
 let g:WhichKeyDesc_ui_dist      = "<leader>ud Distraction Free"
 let g:WhichKeyDesc_ui_full      = "<leader>uf Full Screen"
+let g:WhichKeyDesc_ui_hints     = "<leader>uh Toggle Inlay Hints"
 let g:WhichKeyDesc_ui_number    = "<leader>ul Toggle Line Numbers"
 let g:WhichKeyDesc_ui_relnum    = "<leader>uL Toggle Relative Numbers"
 let g:WhichKeyDesc_ui_wrap      = "<leader>uw Toggle Word Wrap"
-let g:WhichKeyDesc_ui_color     = "<leader>uc Colorscheme"
+let g:WhichKeyDesc_ui_color     = "<leader>uC Colorscheme"
 
-nmap <leader>uz :action ToggleZenMode<CR>
-nmap <leader>ud :action ToggleDistractionFreeMode<CR>
-nmap <leader>uf :action ToggleFullScreen<CR>
-nmap <leader>uw :action EditorToggleUseSoftWraps<CR>
-nmap <leader>uc :action ChangeLaf<CR>
-
-" Toggle line numbers
-nmap <leader>ul :set number!<CR>
-nmap <leader>uL :set relativenumber!<CR>
+nmap <leader>uz <Action>(ToggleZenMode)
+nmap <leader>ud <Action>(ToggleDistractionFreeMode)
+nmap <leader>uf <Action>(ToggleFullScreen)
+nmap <leader>uh <Action>(ToggleInlayHintsGloballyAction)
+nmap <leader>uw <Action>(EditorToggleUseSoftWraps)
+nmap <leader>uC <Action>(ChangeLaf)
+nnoremap <leader>ul :set number!<CR>
+nnoremap <leader>uL :set relativenumber!<CR>
 
 " --- Windows ---
 let g:WhichKeyDesc_window       = "<leader>w +Window"
 let g:WhichKeyDesc_window_split = "<leader>ws Split Horizontal"
 let g:WhichKeyDesc_window_vspl  = "<leader>wv Split Vertical"
-let g:WhichKeyDesc_window_close = "<leader>wd Close Window"
-let g:WhichKeyDesc_window_only  = "<leader>wo Close Other Windows"
-let g:WhichKeyDesc_window_max   = "<leader>wm Maximize"
-let g:WhichKeyDesc_window_eq    = "<leader>w= Equalize"
+let g:WhichKeyDesc_window_close = "<leader>wd Close Split"
+let g:WhichKeyDesc_window_only  = "<leader>wo Close Other Splits"
+let g:WhichKeyDesc_window_max   = "<leader>wm Maximize Split"
 
-nmap <leader>ws :action SplitHorizontally<CR>
-nmap <leader>wv :action SplitVertically<CR>
-nmap <leader>wd :action Unsplit<CR>
-nmap <leader>wo :action UnsplitAll<CR>
-nmap <leader>wm :action MaximizeEditorInSplit<CR>
-nmap <leader>w= :action Unsplit<CR>:action SplitVertically<CR>
+nmap <leader>ws <Action>(SplitHorizontally)
+nmap <leader>wv <Action>(SplitVertically)
+nmap <leader>wd <Action>(Unsplit)
+nmap <leader>wo <Action>(UnsplitAll)
+nmap <leader>wm <Action>(MaximizeEditorInSplit)
 
 " LazyVim also maps <leader>- and <leader>| for splits
 let g:WhichKeyDesc_hsplit       = "<leader>- Horizontal Split"
-let g:WhichKeyDesc_vsplit       = "<leader>| Vertical Split"
-nmap <leader>- :action SplitHorizontally<CR>
-nmap <leader>\| :action SplitVertically<CR>
+let g:WhichKeyDesc_vsplit       = "<leader><Bar> Vertical Split"
+nmap <leader>- <Action>(SplitHorizontally)
+nmap <leader><Bar> <Action>(SplitVertically)
 
 " ---------------------------------------------------------------------------
 " EasyMotion (flash.nvim equivalent)
 " ---------------------------------------------------------------------------
-" LazyVim uses 's' for flash.nvim search — map to EasyMotion
+" LazyVim uses 's' for flash.nvim jump - works in normal and visual mode
 nmap s <Plug>(easymotion-s2)
+xmap s <Plug>(easymotion-s2)
 nmap S <Plug>(easymotion-sn)
 
 " EasyMotion line motions
-map <leader>j <Plug>(easymotion-j)
-map <leader>k <Plug>(easymotion-k)
+let g:WhichKeyDesc_em_down      = "<leader>j Jump to Line Below"
+let g:WhichKeyDesc_em_up        = "<leader>k Jump to Line Above"
+nmap <leader>j <Plug>(easymotion-j)
+xmap <leader>j <Plug>(easymotion-j)
+nmap <leader>k <Plug>(easymotion-k)
+xmap <leader>k <Plug>(easymotion-k)
 
 " ---------------------------------------------------------------------------
-" Terminal
+" Terminal (LazyVim: <C-/> and <leader>ft)
 " ---------------------------------------------------------------------------
-let g:WhichKeyDesc_terminal     = "<leader>T +Terminal"
-let g:WhichKeyDesc_terminal_opn = "<leader>Tt Terminal"
-nmap <leader>Tt :action ActivateTerminalToolWindow<CR>
-
-" Also support Ctrl+` and Ctrl+/ like LazyVim
-nmap <C-/> :action ActivateTerminalToolWindow<CR>
+nmap <C-/> <Action>(ActivateTerminalToolWindow)
 
 " ---------------------------------------------------------------------------
 " Misc Convenience Mappings
 " ---------------------------------------------------------------------------
+" Select all: use `vae` / `yae` / `dae` (textobj-entire) instead of a <C-a>
+" map, which would shadow Vim's number increment.
 
-" Select all (LazyVim doesn't have this but it's handy)
-nmap <C-a> gg<S-v>G
-
-" Redo with U (more intuitive)
+" Redo with U
 nnoremap U <C-r>
 
 " Center screen after jumps
@@ -408,48 +428,50 @@ nnoremap <C-u> <C-u>zz
 nnoremap n nzzzv
 nnoremap N Nzzzv
 
-" Folding
-nmap za :action ExpandCollapseToggleAction<CR>
-nmap zM :action CollapseAllRegions<CR>
-nmap zR :action ExpandAllRegions<CR>
-nmap zo :action ExpandRegion<CR>
-nmap zc :action CollapseRegion<CR>
+" Folding: za / zo / zc / zR / zM are built into IdeaVim, no mappings needed.
 
-" Built-in navigation shortcuts
-nmap <C-o> :action Back<CR>
-nmap <C-i> :action Forward<CR>
+" Jump list through IDE navigation history
+nmap <C-o> <Action>(Back)
+nmap <C-i> <Action>(Forward)
 
-" Method navigation (LazyVim: ]m [m)
-nmap ]m :action MethodDown<CR>
-nmap [m :action MethodUp<CR>
+" Method/function navigation (LazyVim: ]f [f, plus Vim's ]m [m)
+nmap ]m <Action>(MethodDown)
+nmap [m <Action>(MethodUp)
+nmap ]f <Action>(MethodDown)
+nmap [f <Action>(MethodUp)
 
 " ---------------------------------------------------------------------------
 " Tool Windows (quick access)
 " ---------------------------------------------------------------------------
-nmap <leader>1 :action ActivateProjectToolWindow<CR>
-nmap <leader>2 :action ActivateBookmarksToolWindow<CR>
-nmap <leader>3 :action ActivateFindToolWindow<CR>
-nmap <leader>4 :action ActivateRunToolWindow<CR>
-nmap <leader>5 :action ActivateDebugToolWindow<CR>
-nmap <leader>7 :action ActivateStructureToolWindow<CR>
-nmap <leader>9 :action ActivateVersionControlToolWindow<CR>
+nmap <leader>1 <Action>(ActivateProjectToolWindow)
+nmap <leader>2 <Action>(ActivateBookmarksToolWindow)
+nmap <leader>3 <Action>(ActivateFindToolWindow)
+nmap <leader>4 <Action>(ActivateRunToolWindow)
+nmap <leader>5 <Action>(ActivateDebugToolWindow)
+nmap <leader>7 <Action>(ActivateStructureToolWindow)
+nmap <leader>9 <Action>(ActivateVersionControlToolWindow)
 
 " ---------------------------------------------------------------------------
 " Handler Configuration
 " ---------------------------------------------------------------------------
-" Let IDE handle these shortcuts (Rider is better at them)
+" Let IDE handle these shortcuts
 sethandler <C-c> a:ide
-sethandler <C-v> a:ide
 sethandler <C-x> a:ide
 sethandler <C-z> a:ide
 sethandler <C-S-z> a:ide
+sethandler <C-s> a:ide
 sethandler <C-f> a:ide
 sethandler <C-r> a:ide
+
+" Split by mode: Vim behaviour in normal/visual, IDE behaviour in insert
+sethandler <C-v> n-v:vim i:ide   " Visual-block in normal, paste in insert
+sethandler <C-a> n-v:vim i:ide   " Increment in normal, select all in insert
+sethandler <C-/> n:vim i-v:ide   " Terminal in normal, comment line otherwise
 
 " Let Vim handle these (more useful with Vim motions)
 sethandler <C-h> a:vim
 sethandler <C-j> a:vim
-sethandler <C-k> a:vim
+sethandler <C-k> a:vim           " Window nav in normal, signature help in insert
 sethandler <C-l> a:vim
 sethandler <C-d> a:vim
 sethandler <C-u> a:vim
